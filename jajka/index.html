@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jajka</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root{
+--bg:#f6f7fb;--card:#ffffff;--text:#1f2937;--accent:#4f46e5;
+--cell:#f9fafb;--muted:#9ca3af;
+}
+body.dark{
+--bg:#0f172a;--card:#1e293b;--text:#e5e7eb;
+--cell:#334155;--muted:#94a3b8;
+}
+body{
+margin:0;font-family:system-ui;background:var(--bg);color:var(--text);
+}
+header{
+position:sticky;top:0;background:var(--card);
+padding:14px 16px;display:flex;justify-content:space-between;
+box-shadow:0 4px 10px rgba(0,0,0,.05);z-index:10;
+}
+button,select{
+padding:10px 14px;border-radius:999px;border:1px solid #ccc;
+background:var(--card);color:var(--text);
+}
+.container{padding:16px;display:grid;gap:16px;}
+.card{
+background:var(--card);border-radius:20px;padding:16px;
+box-shadow:0 12px 24px rgba(0,0,0,.06);
+}
+table{border-collapse:separate;border-spacing:6px;}
+td,th{text-align:center;}
+td{background:var(--cell);border-radius:12px;padding:4px;}
+input{
+width:56px;padding:10px;border:none;border-radius:12px;
+background:transparent;color:var(--text);text-align:center;font-size:16px;
+}
+input:focus{outline:2px solid var(--accent);}
+.x{color:var(--muted);font-weight:bold;}
+.sum{background:#c7d2fe;font-weight:bold;}
+canvas{max-height:260px;}
+.controls{display:flex;gap:8px;flex-wrap:wrap;}
+</style>
+
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Jajka">
+
+</head>
+<body>
+
+<header>
+<strong>🥚 Jajka</strong>
+<div class="controls">
+<select id="rok"></select>
+<button onclick="toggleDark()">🌙</button>
+<button onclick="exportData()">☁️</button>
+<button onclick="importData()">📥</button>
+<input type="file" id="fileInput" hidden>
+</div>
+</header>
+
+<div class="container">
+
+<div class="card">
+<table>
+<thead>
+<tr>
+<th>D</th>
+<th>Sty</th><th>Lut</th><th>Mar</th><th>Kwi</th><th>Maj</th><th>Cze</th>
+<th>Lip</th><th>Sie</th><th>Wrz</th><th>Paź</th><th>Lis</th><th>Gru</th>
+</tr>
+</thead>
+<tbody id="dni"></tbody>
+<tfoot>
+<tr class="sum">
+<td>Σ</td>
+<td id="m0"></td><td id="m1"></td><td id="m2"></td><td id="m3"></td>
+<td id="m4"></td><td id="m5"></td><td id="m6"></td><td id="m7"></td>
+<td id="m8"></td><td id="m9"></td><td id="m10"></td><td id="m11"></td>
+</tr>
+</tfoot>
+</table>
+</div>
+
+<div class="card">
+<h3>Wykres tygodnia</h3>
+<select id="week"></select>
+<canvas id="weekChart"></canvas>
+</div>
+
+<div class="card">
+<h3>Wykres miesiąca</h3>
+<select id="month"></select>
+<canvas id="monthChart"></canvas>
+</div>
+
+<div class="card">
+<h3>Wykres miesięczny</h3>
+<canvas id="yearChart"></canvas>
+</div>
+
+</div>
+
+<script>
+/* 🌙 DARK MODE */
+if(localStorage.getItem("dark")==="1")document.body.classList.add("dark");
+function toggleDark(){
+document.body.classList.toggle("dark");
+localStorage.setItem("dark",document.body.classList.contains("dark")?"1":"0");
+}
+
+/* BACKUP */
+function exportData(){
+const d={};
+for(let i=0;i<localStorage.length;i++){
+const k=localStorage.key(i);
+if(k.startsWith("jajka_"))d[k]=localStorage.getItem(k);
+}
+const a=document.createElement("a");
+a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:"application/json"}));
+a.download="jajka-backup.json";a.click();
+}
+function importData(){fileInput.click();}
+fileInput.onchange=e=>{
+const r=new FileReader();
+r.onload=()=>{Object.entries(JSON.parse(r.result)).forEach(([k,v])=>localStorage.setItem(k,v));location.reload();}
+r.readAsText(e.target.files[0]);
+}
+
+/* LOGIKA */
+const dniDiv=document.getElementById("dni");
+const rokSel=document.getElementById("rok");
+const weekSel=document.getElementById("week");
+const monthSel=document.getElementById("month");
+
+for(let r=2024;r<=2035;r++)rokSel.innerHTML+=`<option>${r}</option>`;
+for(let w=1;w<=53;w++)weekSel.innerHTML+=`<option>${w}</option>`;
+["Sty","Lut","Mar","Kwi","Maj","Cze","Lip","Sie","Wrz","Paź","Lis","Gru"]
+.forEach((m,i)=>monthSel.innerHTML+=`<option value="${i}">${m}</option>`);
+
+rokSel.value=new Date().getFullYear();
+
+const weekChart=new Chart(document.getElementById("weekChart"),{
+type:"bar",data:{labels:[],datasets:[{data:[],backgroundColor:"#4f46e5"}]},
+options:{plugins:{legend:{display:false}},scales:{y:{ticks:{precision:0}}}}
+});
+const monthChart=new Chart(document.getElementById("monthChart"),{
+type:"bar",data:{labels:[],datasets:[{data:[],backgroundColor:"#4f46e5"}]},
+options:{plugins:{legend:{display:false}},scales:{y:{ticks:{precision:0}}}}
+});
+const yearChart=new Chart(document.getElementById("yearChart"),{
+type:"bar",data:{labels:["Sty","Lut","Mar","Kwi","Maj","Cze","Lip","Sie","Wrz","Paź","Lis","Gru"],
+datasets:[{data:[],backgroundColor:"#4f46e5"}]},
+options:{plugins:{legend:{display:false}},scales:{y:{ticks:{precision:0}}}}
+});
+
+function key(){return "jajka_"+rokSel.value;}
+function dniWM(r){return [31,(r%4==0&&r%100!=0)||r%400==0?29:28,31,30,31,30,31,31,30,31,30,31];}
+
+function build(){
+dniDiv.innerHTML="";
+const dM=dniWM(rokSel.value);
+const data=JSON.parse(localStorage.getItem(key()))||{};
+for(let d=1;d<=31;d++){
+const tr=document.createElement("tr");
+tr.innerHTML=`<td>${d}</td>`;
+for(let m=0;m<12;m++){
+const td=document.createElement("td");
+if(d>dM[m]){td.textContent="X";td.className="x";}
+else{
+const i=document.createElement("input");
+i.type="number";i.min=0;i.step=1;
+i.value=data[`${d}_${m}`]||"";
+i.oninput=()=>{data[`${d}_${m}`]=i.value;localStorage.setItem(key(),JSON.stringify(data));calc();}
+td.appendChild(i);
+}
+tr.appendChild(td);
+}
+dniDiv.appendChild(tr);
+}
+calc();
+}
+
+function getWeekDates(year,week){
+const d=new Date(year,0,1+(week-1)*7);
+const day=d.getDay();
+const monday=new Date(d);
+monday.setDate(d.getDate()-day+(day===0?-6:1));
+return [...Array(7)].map((_,i)=>new Date(monday.getFullYear(),monday.getMonth(),monday.getDate()+i));
+}
+
+function calc(){
+const data=JSON.parse(localStorage.getItem(key()))||{};
+let months=Array(12).fill(0);
+Object.entries(data).forEach(([k,v])=>{
+const [,m]=k.split("_").map(Number);
+months[m]+=+v;
+});
+months.forEach((v,i)=>document.getElementById("m"+i).textContent=v);
+yearChart.data.datasets[0].data=months;
+yearChart.update();
+updateWeek(); updateMonth();
+}
+
+function updateWeek(){
+const data=JSON.parse(localStorage.getItem(key()))||{};
+const days=getWeekDates(+rokSel.value,+weekSel.value);
+weekChart.data.labels=days.map(d=>d.getDate());
+weekChart.data.datasets[0].data=days.map(d=>{
+let s=0; for(let m=0;m<12;m++)s+=+(data[`${d.getDate()}_${m}`]||0); return s;
+});
+weekChart.update();
+}
+
+function updateMonth(){
+const data=JSON.parse(localStorage.getItem(key()))||{};
+const m=+monthSel.value;
+const days=dniWM(+rokSel.value)[m];
+monthChart.data.labels=[...Array(days)].map((_,i)=>i+1);
+monthChart.data.datasets[0].data=[...Array(days)].map((_,i)=>+(data[`${i+1}_${m}`]||0));
+monthChart.update();
+}
+
+rokSel.onchange=build;
+weekSel.onchange=updateWeek;
+monthSel.onchange=updateMonth;
+build();
+</script>
+
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+
+</body>
+</html>
